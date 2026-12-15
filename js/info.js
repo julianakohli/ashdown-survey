@@ -12,7 +12,7 @@ export const INFO_HTML = `
 <div class="callout">
   <p><strong>Works with no signal.</strong> Once the site map is downloaded, you can
   record everything without any phone signal. Your records are kept safely on your
-  phone and sent in when you next have signal or wifi.</p>
+  phone until you send them in.</p>
 </div>
 
 <h3>Before you go out (do this over wifi)</h3>
@@ -44,12 +44,18 @@ export const INFO_HTML = `
   <strong>+ Record</strong> again to carry on. Only <em>Cancel</em> clears the form.</p>
 </div>
 
+<h3>Checking and changing a tree</h3>
+<p>Tap <strong>My data</strong> at the bottom. Trees you have not sent yet are
+marked <em>Not sent</em>. Tap one (or its <strong>✏️ Edit</strong> button) to change
+any answer, add or remove photos, or move its location. Then tap
+<strong>Save changes</strong>.</p>
+<p>Photos can be taken there and then, or chosen from your phone's photo
+library, for example a photo a friend took and sent you.</p>
+
 <h3>Sending in your records</h3>
-<p>You don't need to do anything. Each tree is sent in by itself as soon as
-your phone has signal, including later at home if there was none in the forest.
-Trees still waiting are marked <em>Not sent</em> under <strong>My data</strong>.
-They are safe on your phone until then. To send straight away, tap
-<strong>My data</strong>, then <strong>Send in now</strong>.</p>
+<p>Nothing is sent until you choose. When you have checked your trees, and you
+have signal or wifi, tap <strong>My data</strong>, then <strong>Send in now</strong>.
+Once a tree is sent it can no longer be changed in the app.</p>
 
 <h3>Health and Safety</h3>
 <ul>
@@ -63,8 +69,8 @@ They are safe on your phone until then. To send straight away, tap
   from <em>Packs</em> next time you are on wifi. You can still make records.</li>
   <li><strong>It cannot find where I am</strong>: wait a minute in the open, or tap
   <em>Place manually on map</em> and tap where you are.</li>
-  <li><strong>"Not sent" will not go away</strong>: you need signal or wifi. Open
-  the app at home on wifi and it will try again. Your records are safe.</li>
+  <li><strong>"Not sent" will not go away</strong>: you need signal or wifi. Tap
+  <em>Send in now</em> again at home on wifi. Your records are safe.</li>
   <li>Still stuck? Contact Juliana directly.</li>
 </ul>
 

@@ -288,7 +288,8 @@ function pickedValues(host, key) {
 /** Clear every answer and put the defaults back. */
 export function reset(host, remembered = {}) {
   host.querySelectorAll(".opt").forEach(b => b.setAttribute('aria-pressed', 'false'));
-  host.querySelectorAll('[data-other], textarea[data-key$="_notes"]').forEach(el => { el.value = ''; el.hidden = true; });
+  // Only the boxes that open on "Other" or a microhabitat "Yes" start hidden.
+  host.querySelectorAll('[data-other], .q--yn textarea').forEach(el => { el.value = ''; el.hidden = true; });
   for (const f of allFields()) {
     const el = host.querySelector(`[data-key="${f.key}"]`);
     if (!el || el.classList.contains('pills')) continue;
@@ -296,6 +297,31 @@ export function reset(host, remembered = {}) {
       : f.remember && remembered[f.key] ? remembered[f.key]
       : f.default ?? '';
     if (f.gridref) el.dataset.auto = 'true';
+  }
+}
+
+/** Put a saved tree's answers back into the form, for editing. */
+export function fill(host, a = {}, lat, lon) {
+  reset(host);
+  for (const f of allFields()) {
+    const v = a[f.key];
+    if (f.type === 'choice' || f.type === 'multi' || f.type === 'yesno') {
+      const vals = Array.isArray(v) ? v : (v ? [v] : []);
+      host.querySelectorAll(`.pills[data-key="${f.key}"] .opt`)
+        .forEach(b => b.setAttribute('aria-pressed', String(vals.includes(b.dataset.val))));
+      if (f.type === 'yesno') {
+        host.querySelector(`textarea[data-key="${f.key}_notes"]`).value = a[`${f.key}_notes`] || '';
+      }
+      if (f.other) host.querySelector(`[data-other="${f.key}"]`).value = a[`${f.key}_other`] || '';
+      syncExtras(host, f.key);
+      continue;
+    }
+    const el = host.querySelector(`[data-key="${f.key}"]`);
+    if (!el) continue;
+    el.value = v == null ? '' : String(v);
+    // A grid ref that still matches the saved position keeps following the
+    // location if the tree is moved; one the volunteer typed is left alone.
+    if (f.gridref) el.dataset.auto = String(!el.value || (lat != null && el.value === osGridRef(lat, lon)));
   }
 }
 

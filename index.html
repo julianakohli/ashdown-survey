@@ -137,12 +137,13 @@
 
       <section class="q-section">
         <h3 class="q-section__title">Photos and notes</h3>
-        <label class="field">
+        <div class="field">
           <span>Photos</span>
-          <input type="file" id="photo-input" accept="image/*" capture="environment">
-          <span class="muted small" id="photo-hint">Take a photo of the whole tree, and of anything interesting.
-          You can add several — tap again after the first.</span>
-        </label>
+          <!-- No "capture": the phone offers both the camera and the photo library. -->
+          <input type="file" id="photo-input" class="visually-hidden" accept="image/*" multiple>
+          <label for="photo-input" class="btn photo-btn">📷 Add photos</label>
+          <span class="muted small" id="photo-hint">Take a photo, or choose one from your photo library. You can add several.</span>
+        </div>
         <div id="photo-previews" class="photo-previews"></div>
 
         <label class="field">

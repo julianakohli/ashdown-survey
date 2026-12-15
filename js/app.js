@@ -94,9 +94,6 @@ async function boot() {
 
   Form.render($('#survey-fields'));
 
-  // Anything saved while out of signal goes to the Google Sheet as soon as
-  // the app is opened with a connection.
-  if (Sheet.isEnabled() && navigator.onLine) setTimeout(() => doSync({ quiet: true }), 1500);
 
   // Landing back from a redirect sign-in: finish it, then sync whatever was
   // stuck waiting for exactly this.
@@ -316,7 +313,7 @@ function startGps() {
       const { latitude, longitude, accuracy } = pos.coords;
       state.gps = { lat: latitude, lon: longitude, accuracy, ts: pos.timestamp };
       MapView.showGps(latitude, longitude, accuracy);
-      if ($('#point-dialog').open && state.draft && !state.draft.manual) {
+      if ($('#point-dialog').open && state.draft && !state.draft.manual && !state.draft.locked) {
         state.draft = { lat: latitude, lon: longitude, accuracy, manual: false };
         renderDraftLocation();
       }
@@ -448,6 +445,17 @@ function wireFireDetail() {
 }
 
 async function openForm() {
+  if (state.editing) {
+    // An edit was left open (closed with the ✕). Don't mix it with a new tree.
+    if (!confirm('You were changing a saved tree and have not saved the changes. Discard them and start a new tree?')) {
+      $('#point-dialog').showModal();
+      return;
+    }
+    await resetForm();
+    state.editing = null;
+    state.formInProgress = false;
+  }
+  setFormMode();
   if (!state.gps) {
     toast('No GPS fix yet — tap the map to place the point manually.', 5000);
     beginManualPlacement();
@@ -476,6 +484,45 @@ async function handleManualPlace(latlng) {
   $('#point-dialog').showModal();
 }
 
+function setFormMode() {
+  $('#point-dialog .sheet__head h2').textContent = state.editing ? 'Edit tree' : 'New tree';
+  $('#form-save').textContent = state.editing ? 'Save changes' : 'Save record';
+}
+
+/** Open a saved (not yet sent) tree in the form, to change answers or add photos. */
+async function openEdit(uuid) {
+  const p = await DB.getPoint(uuid);
+  if (!p) return;
+  if (p.status !== 'pending') {
+    toast('This tree has already been sent in, so change it in the Google Sheet instead.', 5000);
+    return;
+  }
+  if (state.formInProgress && state.editing === uuid) {   // carry on where they left off
+    setFormMode();
+    $('#point-dialog').showModal();
+    return;
+  }
+  if (state.formInProgress &&
+      !confirm('You have a tree form open that is not saved. Discard it and edit this tree instead?')) return;
+
+  await resetForm();
+  state.editing = uuid;
+  state.formInProgress = true;
+  state.draft = { lat: p.lat, lon: p.lon, accuracy: p.accuracyM, manual: !!p.manualPlacement, locked: true };
+  Form.fill($('#survey-fields'), p.answers, p.lat, p.lon);
+  $('#comment-input').value = p.comment || '';
+  const n = p.photoCount ?? (p.hasPhoto ? 1 : 0);
+  for (let k = 0; k < n; k++) {
+    const blob = (await DB.getPhoto(`${uuid}:${k}`)) || (k === 0 ? await DB.getPhoto(uuid) : null);
+    if (blob) state.photos.push({ blob, url: URL.createObjectURL(blob) });
+  }
+  renderPhotoPreviews();
+  setFormMode();
+  renderDraftLocation();
+  $('#point-dialog').showModal();
+  $('#point-dialog .sheet__body').scrollTop = 0;
+}
+
 // A tree form is long: closing it by accident (back swipe, the ✕) keeps the
 // answers, and the next + Record carries on. Only Cancel or Save clears it.
 async function startOrResumeForm() {
@@ -491,7 +538,10 @@ function renderDraftLocation() {
   $('#loc-coords').textContent = `${d.lat.toFixed(5)}, ${d.lon.toFixed(5)}`;
 
   const acc = $('#loc-acc');
-  if (d.manual) {
+  if (d.locked) {
+    acc.textContent = 'Location as saved. Use the button below to move it.';
+    acc.className = 'muted small';
+  } else if (d.manual) {
     acc.textContent = 'Placed manually on the map';
     acc.className = 'muted small';
   } else if (d.accuracy != null) {
@@ -531,12 +581,18 @@ function wireForm() {
   const dlg = $('#point-dialog');
   $('#form-close').addEventListener('click', () => {
     dlg.close();
-    toast('Your answers are kept. Tap + Record to carry on.', 4000);
+    toast(state.editing
+      ? 'Your changes are not saved yet. Tap Edit on the tree to carry on.'
+      : 'Your answers are kept. Tap + Record to carry on.', 4500);
   });
   $('#form-cancel').addEventListener('click', async () => {
-    if (!confirm('Discard this tree? All the answers on this form will be cleared.')) return;
+    const msg = state.editing
+      ? 'Discard your changes? The tree stays as it was last saved.'
+      : 'Discard this tree? All the answers on this form will be cleared.';
+    if (!confirm(msg)) return;
     await resetForm();
     state.formInProgress = false;
+    state.editing = null;
     dlg.close();
   });
   $('#form-save').addEventListener('click', savePoint);
@@ -546,16 +602,19 @@ function wireForm() {
 
   // Each selection APPENDS. Photos are optional; add as many as you like.
   $('#photo-input').addEventListener('change', async (e) => {
-    const file = e.target.files && e.target.files[0];
-    e.target.value = '';                    // so the same camera shot twice still fires change
-    if (!file) return;
-    try {
-      const blob = await resizePhoto(file);
-      state.photos.push({ blob, url: URL.createObjectURL(blob) });
-      renderPhotoPreviews();
-    } catch {
-      toast('Could not read that image. Try taking the photo again.', 5000);
+    const files = [...(e.target.files || [])];
+    e.target.value = '';                    // so picking the same photo again still works
+    let failed = 0;
+    for (const file of files) {
+      try {
+        const blob = await resizePhoto(file);
+        state.photos.push({ blob, url: URL.createObjectURL(blob) });
+      } catch {
+        failed++;
+      }
     }
+    renderPhotoPreviews();
+    if (failed) toast(`Could not read ${failed} of those pictures. Try choosing them again.`, 5000);
   });
 }
 
@@ -590,8 +649,8 @@ function renderPhotoPreviews() {
     host.appendChild(d);
   });
   $('#photo-hint').textContent = state.photos.length
-    ? `${state.photos.length} photo(s) added — tap above to add another.`
-    : 'Take a photo of the whole tree, and of anything interesting. You can add several — tap again after the first.';
+    ? `${state.photos.length} photo(s) added. Tap Add photos to add another.`
+    : 'Take a photo, or choose one from your photo library. You can add several.';
 }
 
 async function resizePhoto(file) {
@@ -628,7 +687,9 @@ async function savePoint() {
     return showErr(err, 'This location is outside the UK, and the database only accepts UK points. Place the point inside the UK.');
   }
 
-  const uuid = crypto.randomUUID();
+  const editingId = state.editing;
+  const old = editingId ? await DB.getPoint(editingId) : null;
+  const uuid = old ? old.uuid : crypto.randomUUID();
   const surveyor = answers.recorders || '';
   const fire = state.draft.fire;
 
@@ -650,22 +711,30 @@ async function savePoint() {
     photoCount: state.photos.length,
     photoUrl: null,
     status: 'pending',
-    createdAt: Date.now(),
+    createdAt: old ? old.createdAt : Date.now(),
+    ...(old ? { updatedAt: Date.now() } : {}),
   };
 
+  if (old) {
+    // Replace the photo set: the form holds every photo the tree should keep.
+    const oldN = old.photoCount ?? (old.hasPhoto ? 1 : 0);
+    for (let k = 0; k < oldN; k++) await DB.deletePhoto(`${uuid}:${k}`).catch(() => {});
+    await DB.deletePhoto(uuid).catch(() => {});
+  }
   for (let i = 0; i < state.photos.length; i++) {
     await DB.putPhoto(`${uuid}:${i}`, state.photos[i].blob);
   }
   await DB.putPoint(point);
   await DB.setMeta('remembered', Form.rememberable(answers));
   state.formInProgress = false;
+  state.editing = null;
 
   $('#point-dialog').close();
   await refreshPoints();
   updateSyncPill();
-  toast('Tree saved on this phone.');
-
-  if (Sheet.isEnabled() && navigator.onLine) doSync({ quiet: true });
+  toast(editingId
+    ? 'Changes saved.'
+    : 'Tree saved on this phone. Send it in from My data when you are ready.', 4500);
 }
 
 const showErr = (el, msg) => { el.textContent = msg; el.hidden = false; el.scrollIntoView({ block: 'nearest' }); };
@@ -752,9 +821,11 @@ function renderPointList() {
         <div class="muted small">${new Date(p.createdAt).toLocaleDateString('en-GB')}${p.accuracyM != null ? ` · ±${Math.round(p.accuracyM)} m` : ''}</div>
         ${p.gridId ? `<div class="muted small">Grid ${esc(p.gridId)}</div>` : ''}
         ${(p.photoCount || 0) > 1 ? `<div class="muted small">${p.photoCount} photos</div>` : ''}
+        <div class="point-card__actions">
+          <span class="badge badge--${p.status === 'pending' ? 'pending' : 'ready'}">${p.status === 'pending' ? 'Not sent' : 'Sent'}</span>
+          ${p.status === 'pending' ? '<button class="btn btn--sm" data-edit>✏️ Edit</button><button class="icon-btn" data-del aria-label="Delete this unsent record">🗑</button>' : ''}
+        </div>
       </div>
-      <span class="badge badge--${p.status === 'pending' ? 'pending' : 'ready'}">${p.status === 'pending' ? 'Not sent' : 'Sent'}</span>
-      ${p.status === 'pending' ? '<button class="icon-btn" data-del aria-label="Delete this unsent record">🗑</button>' : ''}
     `;
     const del = li.querySelector('[data-del]');
     if (del) del.addEventListener('click', async (e) => {
@@ -763,10 +834,15 @@ function renderPointList() {
       for (let k = 0; k < (p.photoCount || 1); k++) await DB.deletePhoto(`${p.uuid}:${k}`).catch(() => {});
       await DB.deletePhoto(p.uuid).catch(() => {});
       await DB.deletePoint(p.uuid);
+      if (state.editing === p.uuid) { await resetForm(); state.editing = null; state.formInProgress = false; }
       await refreshPoints(); updateSyncPill();
       toast('Deleted.');
     });
-    li.addEventListener('click', () => { showTab('map'); MapView.flyTo(p.lat, p.lon, 17); });
+    // Unsent trees open for editing; sent ones show where they are.
+    li.addEventListener('click', () => {
+      if (p.status === 'pending') openEdit(p.uuid);
+      else { showTab('map'); MapView.flyTo(p.lat, p.lon, 17); }
+    });
     ul.append(li);
   }
 }
@@ -851,7 +927,7 @@ function updateSyncPill() {
       : 'Sending is not set up yet. Records stay on this phone. Use Export CSV to get them out.';
   } else {
     note.textContent = n
-      ? `${n} record(s) waiting to be sent. They go automatically when you have signal.`
+      ? `${n} tree(s) saved on this phone and not sent yet. Tap a tree to check or change it, then tap Send in now (you need signal).`
       : 'Everything has been sent in.';
   }
 }
@@ -864,6 +940,9 @@ async function doSync(opts = {}) {
   }
   if (!navigator.onLine) { if (!opts.quiet) toast('No signal. Your records are safe on this phone. They will go later.', 4500); return; }
   if (syncing) return;   // one send at a time, or a tree could go twice
+  const waiting = state.points.filter(p => p.status === 'pending').length;
+  if (!waiting) { toast('Nothing waiting to be sent.'); return; }
+  if (!confirm(`Send ${waiting} tree(s) to the Google Sheet?\n\nAfter sending, they can no longer be changed in the app. Check them first if you need to add anything.`)) return;
   syncing = true;
 
   const btn = $('#btn-sync');
@@ -921,7 +1000,7 @@ function wireNetwork() {
     pill.dataset.state = on ? 'online' : 'offline';
     pill.textContent = on ? 'online' : 'offline';
   };
-  window.addEventListener('online', () => { set(); if (Sheet.isEnabled()) doSync({ quiet: true }); });
+  window.addEventListener('online', set);
   window.addEventListener('offline', set);
   set();
 }
