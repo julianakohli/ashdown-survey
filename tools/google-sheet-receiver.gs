@@ -45,8 +45,8 @@ function doPost(e) {
   }
 
   const lock = LockService.getScriptLock();
-  lock.waitLock(30000);   // one tree at a time, so two phones never clash
   try {
+    lock.waitLock(30000);   // one tree at a time, so two phones never clash
     const sheet = getSheet();
     const header = ensureHeader(sheet, data.columns.concat(['photo_links', 'received_at']));
 
@@ -73,9 +73,30 @@ function doPost(e) {
   }
 }
 
-// Visiting the web app URL in a browser shows this, so you can check it is live.
-function doGet() {
-  return reply({ ok: true, message: 'The Ashdown tree survey receiver is running.' });
+// Visiting the web app URL in a browser shows a "running" message, so you can
+// check it is live. The app also asks here "did tree X arrive?": iPhones
+// cannot always read the answer to a send, so they check this way instead.
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  let out = { ok: true, message: 'The Ashdown tree survey receiver is running.' };
+  if (p.check) {
+    if (p.key !== KEY) {
+      out = { ok: false, error: 'Wrong key' };
+    } else {
+      const sheet = getSheet();
+      const width = sheet.getLastColumn();
+      const header = width ? sheet.getRange(1, 1, 1, width).getValues()[0].map(String) : [];
+      const row = findRow(sheet, header, String(p.check));
+      const links = row ? String(row[header.indexOf('photo_links')] || '') : '';
+      out = { ok: true, received: !!row, photoUrls: links ? links.split(' ') : [] };
+    }
+  }
+  // Answer as a script when asked to (the iPhone-friendly way of reading it).
+  if (p.callback && /^[A-Za-z_$][0-9A-Za-z_$]{0,60}$/.test(p.callback)) {
+    return ContentService.createTextOutput(p.callback + '(' + JSON.stringify(out) + ');')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return reply(out);
 }
 
 function getSheet() {
