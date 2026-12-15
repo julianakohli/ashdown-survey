@@ -128,7 +128,7 @@ export const LAYERS = {
 // the phone only. `key` must match KEY in the script. It stops stray traffic,
 // but it is not a password: anyone reading this public file can see it.
 export const SHEET = {
-  url: '',
+  url: 'https://script.google.com/macros/s/AKfycbyiDZsH2T2sDbMk4W882wbH60cVuOibOA37yKlf0DyxnfokLYZNeP1RrWEFqbKNuBqOoA/exec',
   key: 'er7kVx2yFpFKRueDQH9slyqN',
 };
 
