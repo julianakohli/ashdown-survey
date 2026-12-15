@@ -4,7 +4,7 @@
 // they live in IndexedDB via the field-pack system, which gives us per-fire
 // download, progress, and deletion that a cache-everything worker cannot.
 
-const VERSION = 'ashdown-v35';
+const VERSION = 'ashdown-v36';
 
 const SHELL = [
   './',
@@ -16,6 +16,7 @@ const SHELL = [
   'js/geo.js',
   'js/info.js',
   'js/form.js',
+  'js/sheet.js',
   'js/map.js',
   'js/packs.js',
   'js/sync.js',

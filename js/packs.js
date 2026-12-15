@@ -265,6 +265,7 @@ export function packState(pack) {
 
 /** Human label for a fire, built from the EFFIS COMMUNE/PROVINCE fields. */
 export function fireName(props) {
+  if (props.name) return String(props.name);
   const parts = [props.COMMUNE, props.PROVINCE].filter(
     v => v && String(v).trim() && String(v).trim() !== '0'
   );

@@ -216,16 +216,16 @@ function fieldHtml(f) {
       const opts = [...f.options, ...(f.other ? [OTHER] : [])];
       return `<div class="q" data-q="${f.key}" role="group" aria-labelledby="${id}-label">${head}${help}
         <div class="pills" data-key="${f.key}" data-type="${f.type}">
-          ${opts.map(o => `<button type="button" class="pill" aria-pressed="false" data-val="${esc(o)}">${
-            f.type === 'multi' ? '<span class="pill__tick" aria-hidden="true"></span>' : ''}${esc(o)}</button>`).join('')}
+          ${opts.map(o => `<button type="button" class="opt" aria-pressed="false" data-val="${esc(o)}">${
+            f.type === 'multi' ? '<span class="opt__tick" aria-hidden="true"></span>' : ''}${esc(o)}</button>`).join('')}
         </div>${otherBox}</div>`;
     }
     case 'yesno':
       return `<div class="q q--yn" data-q="${f.key}" role="group" aria-labelledby="${id}-label">
         <div class="yn-row">${head}
           <div class="pills pills--yn" data-key="${f.key}" data-type="choice">
-            <button type="button" class="pill" aria-pressed="false" data-val="Yes">Yes</button>
-            <button type="button" class="pill" aria-pressed="false" data-val="No">No</button>
+            <button type="button" class="opt" aria-pressed="false" data-val="Yes">Yes</button>
+            <button type="button" class="opt" aria-pressed="false" data-val="No">No</button>
           </div></div>${help}${picturesHtml(f)}
         <textarea class="q-input" data-key="${f.key}_notes" rows="2" maxlength="300"
           placeholder="Notes: type, number, size, position" hidden></textarea></div>`;
@@ -260,12 +260,12 @@ export function render(host) {
       pic.nextElementSibling.hidden = !open;
       return;
     }
-    const btn = e.target.closest('.pill');
+    const btn = e.target.closest(".opt");
     if (!btn) return;
     const group = btn.parentElement;
     const on = btn.getAttribute('aria-pressed') !== 'true';
     if (group.dataset.type === 'choice') {
-      group.querySelectorAll('.pill').forEach(b => b.setAttribute('aria-pressed', 'false'));
+      group.querySelectorAll(".opt").forEach(b => b.setAttribute('aria-pressed', 'false'));
     }
     btn.setAttribute('aria-pressed', String(on));
     syncExtras(host, group.dataset.key);
@@ -282,12 +282,12 @@ function syncExtras(host, key) {
 }
 
 function pickedValues(host, key) {
-  return [...host.querySelectorAll(`.pills[data-key="${key}"] .pill[aria-pressed="true"]`)].map(b => b.dataset.val);
+  return [...host.querySelectorAll(`.pills[data-key="${key}"] .opt[aria-pressed="true"]`)].map(b => b.dataset.val);
 }
 
 /** Clear every answer and put the defaults back. */
 export function reset(host, remembered = {}) {
-  host.querySelectorAll('.pill').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  host.querySelectorAll(".opt").forEach(b => b.setAttribute('aria-pressed', 'false'));
   host.querySelectorAll('[data-other], textarea[data-key$="_notes"]').forEach(el => { el.value = ''; el.hidden = true; });
   for (const f of allFields()) {
     const el = host.querySelector(`[data-key="${f.key}"]`);

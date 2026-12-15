@@ -17,8 +17,11 @@ Search tip: inside most files, look for the words **EDIT ME**.
 | The help page volunteers read (Info tab) | `js/info.js` | anything in `[[ double brackets ]]` |
 | Colours | `css/app.css` | the list of colours at the very top |
 | The logo | `icons/` folder | `logo-wide.png` is the top bar; `icon-180/192/512.png` are the home-screen icon. Ask Claude to remake them from a new image. |
-| Your survey site outline (for offline maps) | `data/fires-index.geojson` | ask Claude to make this from a map or a place name |
-| Map key and shared database settings | `js/config.js` | `YOUR_MAPTILER_KEY` and `FIREBASE` |
+| Where the map opens | `js/config.js` | `startView` near the top |
+| Your survey site outline (for offline maps) | `data/fires-index.geojson` | made from the Ashdown boundary shapefile; ask Claude to remake it from a new one |
+| Map key | `js/config.js` | `key=` in the MapTiler address |
+| Which Google Sheet the trees go to | `js/config.js` | `SHEET` (`url` is the script's Web app URL) |
+| The script inside the Google Sheet | `tools/google-sheet-receiver.gs` | setup steps are at the top of the file |
 
 ## Changing the tree form yourself (step by step)
 
@@ -60,10 +63,11 @@ on GitHub, click **History**, open the change from just before yours, then
 **⋯ → View file** and copy it back in. Or ask Claude: "my last edit broke the
 app, please fix it".
 
-## One thing to remember
+## Things you can ignore
 
-**`firestore.rules` only takes effect when you paste it into the Firebase
-website** (Firestore → Rules → Publish). Changing it on GitHub alone does nothing.
+The original app used Google Firebase for its database. This app sends trees
+to your Google Sheet instead, so anything mentioning Firebase (`js/sync.js`,
+`js/review.js`, `firestore.rules`, `storage.rules`) is switched off and unused.
 
 ## Words you will see in the code
 

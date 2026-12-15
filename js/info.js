@@ -52,9 +52,11 @@ and why it matters. ]]</p>
 </div>
 
 <h3>Sending in your records</h3>
-<p>Tap <strong>My data</strong> at the bottom, then <strong>Sync now</strong>. You will
-be asked to sign in with a Google account the first time. Records waiting to be
-sent are marked <em>Unsynced</em>. They are safe on your phone until then.</p>
+<p>You don't need to do anything. Each tree is sent in by itself as soon as
+your phone has signal, including later at home if there was none in the forest.
+Trees still waiting are marked <em>Not sent</em> under <strong>My data</strong>.
+They are safe on your phone until then. To send straight away, tap
+<strong>My data</strong>, then <strong>Send in now</strong>.</p>
 
 <h3>Staying safe</h3>
 <ul>
@@ -66,8 +68,8 @@ sent are marked <em>Unsynced</em>. They are safe on your phone until then.</p>
 
 <h3>Your data and privacy</h3>
 <ul>
-  <li>We record: where you were, your answers, your photos, your notes, the name you
-  type in, and the Google account you sign in with.</li>
+  <li>We record: where you were, your answers, your photos, your notes and the
+  names you type in.</li>
   <li>Please do not photograph people or car number plates.</li>
   <li>[[ Who looks after the data, how long it is kept, and who to contact. ]]</li>
 </ul>
@@ -78,8 +80,8 @@ sent are marked <em>Unsynced</em>. They are safe on your phone until then.</p>
   from <em>Packs</em> next time you are on wifi. You can still make records.</li>
   <li><strong>It cannot find where I am</strong>: wait a minute in the open, or tap
   <em>Place manually on map</em> and tap where you are.</li>
-  <li><strong>"Unsynced" will not go away</strong>: you need signal or wifi. Tap
-  <em>Sync now</em> again later. Your records are safe.</li>
+  <li><strong>"Not sent" will not go away</strong>: you need signal or wifi. Open
+  the app at home on wifi and it will try again. Your records are safe.</li>
   <li>Still stuck? Contact [[ your name, email or phone number ]].</li>
 </ul>
 

@@ -2,7 +2,7 @@
 // points layer.
 
 import * as DB from './db.js';
-import { BASEMAPS, SATELLITE, LAYERS, PACK } from './config.js';
+import { BASEMAPS, SATELLITE, LAYERS, PACK, APP } from './config.js';
 import { tileKey, pointInGeometry, haversine } from './geo.js';
 import { fireName, fireSubtitle, dnbrIndex, dnbrKey } from './packs.js';
 import * as Grid from './grid.js';
@@ -93,7 +93,8 @@ export async function initMap(opts) {
   handlers = opts;
 
   map = L.map('map', {
-    center: UK_CENTRE, zoom: 6, zoomControl: false,
+    center: APP.startView ? [APP.startView.lat, APP.startView.lon] : UK_CENTRE,
+    zoom: APP.startView ? APP.startView.zoom : 6, zoomControl: false,
     preferCanvas: true, tap: true,
     // ONE shared canvas renderer for every vector layer. Giving the fire
     // polygons their own L.canvas() put a second canvas in the overlay pane,

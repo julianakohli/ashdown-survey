@@ -11,6 +11,7 @@ import * as Chart from './chart.js';
 import * as Grid from './grid.js';
 import * as Review from './review.js';
 import * as Form from './form.js';
+import * as Sheet from './sheet.js';
 
 // Ordered from least to most consumed; the value is what gets stored, the
 // label is what the surveyor sees and what lands in the CSV.
@@ -92,6 +93,10 @@ async function boot() {
   }
 
   Form.render($('#survey-fields'));
+
+  // Anything saved while out of signal goes to the Google Sheet as soon as
+  // the app is opened with a connection.
+  if (Sheet.isEnabled() && navigator.onLine) setTimeout(() => doSync({ quiet: true }), 1500);
 
   // Landing back from a redirect sign-in: finish it, then sync whatever was
   // stuck waiting for exactly this.
@@ -660,7 +665,7 @@ async function savePoint() {
   updateSyncPill();
   toast('Tree saved on this phone.');
 
-  if (Sync.isEnabled() && navigator.onLine) doSync({ quiet: true });
+  if (Sheet.isEnabled() && navigator.onLine) doSync({ quiet: true });
 }
 
 const showErr = (el, msg) => { el.textContent = msg; el.hidden = false; el.scrollIntoView({ block: 'nearest' }); };
@@ -684,6 +689,8 @@ async function refreshPoints() {
 
 function renderCampaigns() {
   const block = $('#campaign-block');
+  // One survey site, so a per-site summary adds nothing. Delete this line to bring it back.
+  block.hidden = true; return;
   const ul = $('#campaign-list');
   const groups = new Map();
   for (const p of state.points) {
@@ -746,7 +753,7 @@ function renderPointList() {
         ${p.gridId ? `<div class="muted small">Grid ${esc(p.gridId)}</div>` : ''}
         ${(p.photoCount || 0) > 1 ? `<div class="muted small">${p.photoCount} photos</div>` : ''}
       </div>
-      <span class="badge badge--${p.status === 'pending' ? 'pending' : 'ready'}">${p.status === 'pending' ? 'Unsynced' : 'Synced'}</span>
+      <span class="badge badge--${p.status === 'pending' ? 'pending' : 'ready'}">${p.status === 'pending' ? 'Not sent' : 'Sent'}</span>
       ${p.status === 'pending' ? '<button class="icon-btn" data-del aria-label="Delete this unsent record">🗑</button>' : ''}
     `;
     const del = li.querySelector('[data-del]');
@@ -836,66 +843,49 @@ function updateSyncPill() {
   const n = state.points.filter(p => p.status === 'pending').length;
   const pill = $('#sync-pill');
   pill.hidden = n === 0;
-  pill.textContent = `${n} unsynced`;
+  pill.textContent = `${n} not sent`;
   const note = $('#sync-note');
-  if (!Sync.isEnabled()) {
+  if (!Sheet.isEnabled()) {
     note.innerHTML = n
-      ? `<strong>${n} record(s) held on this device.</strong> Cloud sync is off, so export a CSV before uninstalling or clearing your browser.`
-      : 'Cloud sync is off. Measurements stay on this device — export a CSV to get them out.';
+      ? `<strong>${n} record(s) held on this phone.</strong> Sending is not set up yet, so use Export CSV to get them out.`
+      : 'Sending is not set up yet. Records stay on this phone. Use Export CSV to get them out.';
   } else {
-    note.textContent = n ? `${n} record(s) waiting to be sent in.` : 'Everything is synced.';
+    note.textContent = n
+      ? `${n} record(s) waiting to be sent. They go automatically when you have signal.`
+      : 'Everything has been sent in.';
   }
 }
 
+let syncing = false;
 async function doSync(opts = {}) {
-  if (!Sync.isEnabled()) {
-    if (!opts.quiet) toast('Cloud sync is not configured yet. Use Export CSV instead.', 5000);
+  if (!Sheet.isEnabled()) {
+    if (!opts.quiet) toast('Sending is not set up yet. Use Export CSV instead.', 5000);
     return;
   }
-  if (!navigator.onLine) { if (!opts.quiet) toast('No connection. Your data is safe — try again later.', 4000); return; }
+  if (!navigator.onLine) { if (!opts.quiet) toast('No signal. Your records are safe on this phone. They will go later.', 4500); return; }
+  if (syncing) return;   // one send at a time, or a tree could go twice
+  syncing = true;
 
   const btn = $('#btn-sync');
   btn.disabled = true;
   const original = btn.textContent;
   try {
-    let user = await Sync.currentUser();
-    if (!user) {
-      // A background sync must never rip the user out of the app into a
-      // sign-in flow. Only an explicit Sync-now tap may start one; until
-      // then the unsynced pill keeps count.
-      if (opts.quiet) { btn.disabled = false; btn.textContent = original; return; }
-      btn.textContent = 'Signing in…';
-      user = await Sync.signIn();
-      if (!user) {
-        // Redirect flow: the page is navigating to Google; sync resumes
-        // automatically when it returns.
-        toast('Taking you to Google to sign in…', 4000);
-        return;
-      }
-      Sync.isAdminUser().then((ok) => { if (ok) $('#tab-review').hidden = false; }).catch(() => {});
-      renderAuthLine();
-    }
-
-    btn.textContent = 'Uploading…';
-    const { pushed, failed, firstError } = await Sync.pushPending(({ done, total }) => {
-      btn.textContent = `Uploading ${done}/${total}…`;
+    btn.textContent = 'Sending…';
+    const { pushed, failed, firstError } = await Sheet.pushPending(({ done, total }) => {
+      btn.textContent = `Sending ${Math.min(done + 1, total)} of ${total}…`;
     });
-
-    const fireIds = [...state.packs.keys()];
-    if (fireIds.length) { btn.textContent = 'Fetching…'; await Sync.pullForFires(fireIds); }
-    btn.textContent = 'Fetching recent…';
-    try { await Sync.pullRecent(300); } catch {}
-
     await refreshPoints();
     updateSyncPill();
     if (!opts.quiet || pushed || failed) {
       toast(failed
-        ? `Uploaded ${pushed}, ${failed} failed: ${firstError || 'unknown error'}`
-        : `Sent in ${pushed} record(s).`, failed ? 9000 : 3200);
+        ? `Sent ${pushed}. ${failed} could not be sent (${firstError || 'unknown problem'}). They are safe and will be tried again.`
+        : pushed ? `Sent ${pushed} record(s) to the Google Sheet.` : 'Nothing waiting to be sent.',
+        failed ? 9000 : 3200);
     }
   } catch (e) {
-    if (!opts.quiet) toast(`Sync failed: ${e.message}`, 5000);
+    if (!opts.quiet) toast(`Could not send: ${e.message}`, 5000);
   } finally {
+    syncing = false;
     btn.disabled = false;
     btn.textContent = original;
   }
@@ -903,21 +893,15 @@ async function doSync(opts = {}) {
 
 function exportCsv() {
   if (!state.points.length) { toast('Nothing to export yet.'); return; }
-  // Fixed columns first, then one column per question in js/form.js.
-  const cols = ['uuid', 'created_iso', 'lat', 'lon', 'gps_accuracy_m', 'manual_placement',
-    ...Form.csvColumns(), 'comment', 'photo_count', 'photo_urls', 'status'];
+  // The same columns, in the same order, as the Google Sheet.
+  const cols = [...Sheet.recordColumns(), 'status'];
   const q = (v) => {
     if (v == null) return '';
     const s = String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const rows = state.points.map(p => [
-    p.uuid, new Date(p.createdAt).toISOString(),
-    p.lat.toFixed(6), p.lon.toFixed(6), p.accuracyM != null ? Math.round(p.accuracyM) : '',
-    p.manualPlacement ? 'yes' : 'no',
-    ...Form.csvValues(p.answers),
-    p.comment, p.photoCount ?? (p.hasPhoto ? 1 : 0), (p.photoUrls || []).join('; '), p.status,
-  ].map(q).join(','));
+  const rows = state.points.map(p => [...Sheet.recordValues(p), p.status === 'pending' ? 'not sent' : 'sent']
+    .map(q).join(','));
 
   const blob = new Blob(['\uFEFF' + cols.join(',') + '\n' + rows.join('\n')],
     { type: 'text/csv;charset=utf-8' });
@@ -926,7 +910,7 @@ function exportCsv() {
   a.download = `ashdown-trees-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast('CSV exported. Photos are not included — sync for those.', 5000);
+  toast('CSV exported. Photos are not included.', 5000);
 }
 
 // ══════════════════════════════════════════════════════════ misc
@@ -937,7 +921,7 @@ function wireNetwork() {
     pill.dataset.state = on ? 'online' : 'offline';
     pill.textContent = on ? 'online' : 'offline';
   };
-  window.addEventListener('online', () => { set(); if (Sync.isEnabled()) doSync({ quiet: true }); });
+  window.addEventListener('online', () => { set(); if (Sheet.isEnabled()) doSync({ quiet: true }); });
   window.addEventListener('offline', set);
   set();
 }

@@ -3,6 +3,8 @@
 
 export const APP = {
   name: 'Ashdown Survey',
+  // EDIT ME: where the map opens. Zoom 12 shows the whole forest; higher is closer.
+  startView: { lat: 51.053, lon: 0.07, zoom: 12 },
   // Bump when the pack format changes so downloaded packs are flagged stale.
   // v2: tile cache keys namespaced by layer; packs may carry CORINE.
   // v3: packs carry the dNBR overlay and the land cover x severity stats.
@@ -119,7 +121,19 @@ export const LAYERS = {
 };
 
 // ---------------------------------------------------------------------------
-// FIREBASE  (optional)
+// GOOGLE SHEET: where every tree is sent
+// ---------------------------------------------------------------------------
+// EDIT ME: `url` is the "Web app URL" from deploying tools/google-sheet-receiver.gs
+// (see the steps at the top of that file). Leave it empty to keep records on
+// the phone only. `key` must match KEY in the script. It stops stray traffic,
+// but it is not a password: anyone reading this public file can see it.
+export const SHEET = {
+  url: '',
+  key: 'er7kVx2yFpFKRueDQH9slyqN',
+};
+
+// ---------------------------------------------------------------------------
+// FIREBASE  (not used: records go to the Google Sheet above)
 // ---------------------------------------------------------------------------
 // Leave `enabled: false` to run the app entirely on-device. Everything works;
 // nothing leaves the phone until you turn this on. Fill in the config from
