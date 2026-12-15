@@ -43,7 +43,7 @@ export const SECTIONS = [
 
       { type: 'heading', label: 'Location' },
       { key: 'gridref', type: 'text', label: 'W3W / Grid ref', gridref: true,
-        help: 'Filled in from your GPS. You can type a what3words address instead.' },
+        help: 'Filled in from your GPS. Type a grid reference (e.g. TQ 45182 30227) to move the tree there, or type a what3words address.' },
       { key: 'site_name', type: 'text', label: 'Site name', default: 'Ashdown Forest' },
       { key: 'other_id', type: 'text', label: 'Other identifier', help: 'For example a tag number.' },
       { key: 'context', type: 'choice', label: 'Context', other: true,
@@ -251,6 +251,8 @@ export function render(host) {
       ${s.fields.map(fieldHtml).join('')}
     </section>`).join('');
 
+  wireGridRef(host);
+
   host.addEventListener('click', (e) => {
     const pic = e.target.closest('.q-pic-btn');
     if (pic) {
@@ -325,18 +327,39 @@ export function fill(host, a = {}, lat, lon) {
   }
 }
 
-/** Fill the grid reference from GPS, unless the volunteer has typed their own. */
-export function setLocation(host, lat, lon) {
+/**
+ * Fill the grid reference from a position. Normally a reference the volunteer
+ * typed is left alone; with { force: true } (the tree was placed on the map)
+ * it is replaced too, unless it is a what3words address rather than a grid ref.
+ */
+export function setLocation(host, lat, lon, { force = false } = {}) {
   for (const f of allFields().filter(x => x.gridref)) {
     const el = host.querySelector(`[data-key="${f.key}"]`);
     if (!el) continue;
-    if (el.value && el.dataset.auto !== 'true') continue;
+    const typed = el.value && el.dataset.auto !== 'true';
+    if (typed && (!force || !parseGridRef(el.value))) continue;
     el.value = osGridRef(lat, lon) || '';
     el.dataset.auto = 'true';
-    if (!el.dataset.wired) {
-      el.dataset.wired = '1';
-      el.addEventListener('input', () => { el.dataset.auto = 'false'; });
-    }
+  }
+}
+
+let gridRefHandler = null;
+/** Called with ({ lat, lon, precisionM }) when a grid reference is typed, or (null) if it can't be read. */
+export function onGridRefEntered(fn) { gridRefHandler = fn; }
+
+function wireGridRef(host) {
+  for (const f of allFields().filter(x => x.gridref)) {
+    const el = host.querySelector(`[data-key="${f.key}"]`);
+    if (!el) continue;
+    el.addEventListener('input', () => { el.dataset.auto = 'false'; });
+    el.addEventListener('change', () => {
+      const text = el.value.trim();
+      if (!text || !gridRefHandler) return;
+      const r = parseGridRef(text);
+      if (r) return gridRefHandler(r);
+      // Looks like an attempt at a grid ref (not a what3words address)? Say so.
+      if (/^[A-Za-z]{2}\s*\d|^\d{5,}/.test(text)) gridRefHandler(null);
+    });
   }
 }
 
@@ -461,4 +484,96 @@ export function osGridRef(lat, lon) {
   const letters = String.fromCharCode(l1 + 65) + String.fromCharCode(l2 + 65);
   const pad = (v) => String(Math.floor(v % 100000)).padStart(5, '0');
   return `${letters} ${pad(E)} ${pad(N)}`;
+}
+
+// ── GPS position from an OS grid reference ────────────────────────────────
+// The reverse of osGridRef(): National Grid -> OSGB36 lat/lon (inverse
+// Transverse Mercator), then OSGB36 -> WGS84 (Helmert). Good to a few metres.
+//
+// Accepts "TQ 45182 30227", "TQ4518230227", "TQ 451 302", "tq451302" (4, 6,
+// 8 or 10 figures), or plain eastings and northings "545182 130227".
+// Returns { lat, lon, precisionM } (the centre of the square the reference
+// describes, and that square's size), or null if it is not a grid reference.
+export function parseGridRef(text) {
+  const s = String(text || '').toUpperCase().replace(/[\s,]+/g, ' ').trim();
+  let E, N, precisionM;
+  let m = s.match(/^([A-HJ-Z])([A-HJ-Z])\s?(\d+)(?:\s(\d+))?$/);
+  if (m) {
+    let digits = m[4] != null ? m[3] + m[4] : m[3];
+    if (m[4] != null && m[3].length !== m[4].length) return null;
+    if (digits.length % 2 || digits.length < 4 || digits.length > 10) return null;
+    const half = digits.length / 2;
+    let l1 = m[1].charCodeAt(0) - 65, l2 = m[2].charCodeAt(0) - 65;
+    if (l1 > 7) l1--;
+    if (l2 > 7) l2--;
+    const e100k = ((l1 - 2) % 5) * 5 + (l2 % 5);
+    const n100k = (19 - Math.floor(l1 / 5) * 5) - Math.floor(l2 / 5);
+    if (e100k < 0 || e100k > 6 || n100k < 0 || n100k > 12) return null;
+    precisionM = Math.pow(10, 5 - half);
+    E = e100k * 100000 + Number(digits.slice(0, half).padEnd(5, '0')) + precisionM / 2;
+    N = n100k * 100000 + Number(digits.slice(half).padEnd(5, '0')) + precisionM / 2;
+  } else if ((m = s.match(/^(\d{6})(?:\.\d+)?\s(\d{5,7})(?:\.\d+)?$/))) {
+    E = Number(m[1]); N = Number(m[2]); precisionM = 1;
+  } else {
+    return null;
+  }
+  if (!(E >= 0 && E < 700000 && N >= 0 && N < 1300000)) return null;
+  const ll = gridToWgs84(E, N);
+  return { lat: ll.lat, lon: ll.lon, precisionM };
+}
+
+function gridToWgs84(E, N) {
+  const rad = Math.PI / 180;
+  const a = 6377563.396, b = 6356256.909, F0 = 0.9996012717;
+  const ph0 = 49 * rad, la0 = -2 * rad, N0 = -100000, E0 = 400000;
+  const e2 = 1 - (b * b) / (a * a), n = (a - b) / (a + b);
+  const arc = (ph) => {
+    const dP = ph - ph0, sP = ph + ph0;
+    return b * F0 * (
+      (1 + n + 1.25 * n * n + 1.25 * n ** 3) * dP
+      - (3 * n + 3 * n * n + 2.625 * n ** 3) * Math.sin(dP) * Math.cos(sP)
+      + (1.875 * n * n + 1.875 * n ** 3) * Math.sin(2 * dP) * Math.cos(2 * sP)
+      - (35 / 24) * n ** 3 * Math.sin(3 * dP) * Math.cos(3 * sP));
+  };
+  // 1. Inverse Transverse Mercator -> OSGB36 lat/lon
+  let ph = ph0, M = 0;
+  do {
+    ph = (N - N0 - M) / (a * F0) + ph;
+    M = arc(ph);
+  } while (Math.abs(N - N0 - M) >= 0.00001);
+  const sinP = Math.sin(ph), cosP = Math.cos(ph), tanP = Math.tan(ph), secP = 1 / cosP;
+  const nu = a * F0 / Math.sqrt(1 - e2 * sinP * sinP);
+  const rho = a * F0 * (1 - e2) / Math.pow(1 - e2 * sinP * sinP, 1.5);
+  const eta2 = nu / rho - 1;
+  const VII = tanP / (2 * rho * nu);
+  const VIII = tanP / (24 * rho * nu ** 3) * (5 + 3 * tanP ** 2 + eta2 - 9 * tanP ** 2 * eta2);
+  const IX = tanP / (720 * rho * nu ** 5) * (61 + 90 * tanP ** 2 + 45 * tanP ** 4);
+  const X = secP / nu;
+  const XI = secP / (6 * nu ** 3) * (nu / rho + 2 * tanP ** 2);
+  const XII = secP / (120 * nu ** 5) * (5 + 28 * tanP ** 2 + 24 * tanP ** 4);
+  const XIIA = secP / (5040 * nu ** 7) * (61 + 662 * tanP ** 2 + 1320 * tanP ** 4 + 720 * tanP ** 6);
+  const dE = E - E0;
+  const lat1 = ph - VII * dE ** 2 + VIII * dE ** 4 - IX * dE ** 6;
+  const lon1 = la0 + X * dE - XI * dE ** 3 + XII * dE ** 5 - XIIA * dE ** 7;
+  // 2. OSGB36 lat/lon -> cartesian (Airy 1830)
+  const nuA = a / Math.sqrt(1 - e2 * Math.sin(lat1) ** 2);
+  const x1 = nuA * Math.cos(lat1) * Math.cos(lon1);
+  const y1 = nuA * Math.cos(lat1) * Math.sin(lon1);
+  const z1 = (1 - e2) * nuA * Math.sin(lat1);
+  // 3. Helmert OSGB36 -> WGS84 (the reverse of the one in osGridRef)
+  const tx = 446.448, ty = -125.157, tz = 542.060, s = -20.4894e-6;
+  const rx = (0.1502 / 3600) * rad, ry = (0.2470 / 3600) * rad, rz = (0.8421 / 3600) * rad;
+  const x2 = tx + (1 + s) * x1 - rz * y1 + ry * z1;
+  const y2 = ty + rz * x1 + (1 + s) * y1 - rx * z1;
+  const z2 = tz - ry * x1 + rx * y1 + (1 + s) * z1;
+  // 4. Cartesian -> WGS84 lat/lon
+  const aW = 6378137, bW = 6356752.314245, eW = 1 - (bW * bW) / (aW * aW);
+  const p = Math.sqrt(x2 * x2 + y2 * y2);
+  let phW = Math.atan2(z2, p * (1 - eW)), prev = 2 * Math.PI;
+  while (Math.abs(phW - prev) > 1e-12) {
+    const nuW = aW / Math.sqrt(1 - eW * Math.sin(phW) ** 2);
+    prev = phW;
+    phW = Math.atan2(z2 + eW * nuW * Math.sin(phW), p);
+  }
+  return { lat: phW / rad, lon: Math.atan2(y2, x2) / rad };
 }

@@ -93,6 +93,17 @@ async function boot() {
   }
 
   Form.render($('#survey-fields'));
+  // A typed grid reference moves the tree to that spot.
+  Form.onGridRefEntered((r) => {
+    if (!state.draft) return;
+    if (!r) {
+      toast('That grid reference was not recognised, so the location was not moved. Use the form TQ 45182 30227.', 6000);
+      return;
+    }
+    state.draft = { lat: r.lat, lon: r.lon, accuracy: null, manual: true, gridPrecision: r.precisionM };
+    renderDraftLocation();
+    toast('Location moved to the grid reference.', 3000);
+  });
 
 
   // Landing back from a redirect sign-in: finish it, then sync whatever was
@@ -469,6 +480,10 @@ async function openForm() {
 
 function beginManualPlacement() {
   showTab('map');
+  // Start from where the tree is now, so it is easy to nudge.
+  if (state.draft && $('#point-dialog').open === false && state.formInProgress) {
+    MapView.flyTo(state.draft.lat, state.draft.lon, 17);
+  }
   MapView.setPlacingMode(true);
   const hint = $('#map-hint');
   hint.textContent = 'Tap the map where you made the record';
@@ -480,6 +495,8 @@ async function handleManualPlace(latlng) {
   $('#map-hint').hidden = true;
   state.draft = { lat: latlng.lat, lon: latlng.lng, accuracy: null, manual: true };
   await startOrResumeForm();
+  // Placed on the map: the grid reference follows, even if one was typed.
+  Form.setLocation($('#survey-fields'), state.draft.lat, state.draft.lon, { force: true });
   renderDraftLocation();
   $('#point-dialog').showModal();
 }
@@ -538,7 +555,10 @@ function renderDraftLocation() {
   $('#loc-coords').textContent = `${d.lat.toFixed(5)}, ${d.lon.toFixed(5)}`;
 
   const acc = $('#loc-acc');
-  if (d.locked) {
+  if (d.gridPrecision) {
+    acc.textContent = `Placed from the grid reference (accurate to about ${Math.max(5, d.gridPrecision)} m)`;
+    acc.className = 'muted small';
+  } else if (d.locked) {
     acc.textContent = 'Location as saved. Use the button below to move it.';
     acc.className = 'muted small';
   } else if (d.manual) {
