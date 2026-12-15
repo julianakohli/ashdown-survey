@@ -4,7 +4,7 @@
 // they live in IndexedDB via the field-pack system, which gives us per-fire
 // download, progress, and deletion that a cache-everything worker cannot.
 
-const VERSION = 'peatprobe-v34';
+const VERSION = 'ashdown-v35';
 
 const SHELL = [
   './',
@@ -29,18 +29,36 @@ const SHELL = [
   'vendor/markercluster/leaflet.markercluster.js',
   'vendor/markercluster/MarkerCluster.css',
   'vendor/markercluster/MarkerCluster.Default.css',
-  'icons/logo.svg',
+  'icons/logo-wide.png',
+  'icons/favicon-64.png',
   'manifest.webmanifest',
   'data/fires-index.geojson',
   'data/dnbr/index.json',
   'data/dnbr/stats.json',
   'js/chart.js',
-  'js/ar.js',
   'js/review.js',
   'js/grid.js',
   'js/nav.js',
-  'vendor/three/three.module.min.js',
-  'assets/quadrat.usdz',
+  'img/microhabitats/bare_wood-1.jpg',
+  'img/microhabitats/breaks-1.jpg',
+  'img/microhabitats/breaks-2.jpg',
+  'img/microhabitats/buttress-1.jpg',
+  'img/microhabitats/crown_deadwood-1.jpg',
+  'img/microhabitats/crown_deadwood-2.jpg',
+  'img/microhabitats/epiphytes-1.jpg',
+  'img/microhabitats/fungi-1.jpg',
+  'img/microhabitats/fungi-2.jpg',
+  'img/microhabitats/growths-1.jpg',
+  'img/microhabitats/growths-2.jpg',
+  'img/microhabitats/insect-1.jpg',
+  'img/microhabitats/loose_bark-1.jpg',
+  'img/microhabitats/microsoil-1.jpg',
+  'img/microhabitats/nests-1.jpg',
+  'img/microhabitats/rot_holes-1.jpg',
+  'img/microhabitats/sap_run-1.jpg',
+  'img/microhabitats/water_hollows-1.jpg',
+  'img/microhabitats/water_hollows-2.jpg',
+  'img/microhabitats/woodpecker-1.jpg',
 ];
 
 self.addEventListener('install', (e) => {
@@ -75,23 +93,23 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // tiles, Firebase, fonts: straight to network
 
-  // Cache-first: the shell rarely changes and must work with no signal.
-  e.respondWith(
-    caches.match(req).then((hit) => {
-      if (hit) {
-        // Refresh in the background so an update lands next launch.
-        fetch(req).then(res => {
-          if (res && res.ok) caches.open(VERSION).then(c => c.put(req, res.clone()));
-        }).catch(() => {});
-        return hit;
-      }
-      return fetch(req).then((res) => {
-        if (res && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(VERSION).then(c => c.put(req, copy));
-        }
-        return res;
-      }).catch(() => caches.match('index.html'));
-    })
-  );
+  // Network first, so an edit made on GitHub shows up the next time the app
+  // is opened with signal. With no signal (or very weak signal, after 3 s) the
+  // saved copy is used, so the app still works in the field.
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    const net = fetch(req, { cache: 'no-cache' }).then((res) => {
+      if (res && res.ok && res.type === 'basic') cache.put(req, res.clone());
+      return res;
+    });
+    net.catch(() => {});
+    const hit = await caches.match(req);
+    if (!hit) return net.catch(() => caches.match('index.html'));
+    const slow = new Promise(r => setTimeout(() => r(null), 3000));
+    try {
+      const res = await Promise.race([net, slow]);
+      if (res && res.ok) return res;
+    } catch {}
+    return hit;
+  })());
 });

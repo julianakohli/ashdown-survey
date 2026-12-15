@@ -27,6 +27,8 @@
 //   default: '...'   filled in automatically (the volunteer can change it)
 //   remember: true   remembers the last answer on this phone (e.g. names)
 //   gridref: true    filled in from the phone's GPS as an OS grid reference
+//   pictures: [...]  adds a "Show picture" button. List file names from the
+//                    img/microhabitats folder, e.g. ['fungi-1.jpg', 'fungi-2.jpg']
 // ═══════════════════════════════════════════════════════════════════════════
 
 const WHERE = ['Within the root protection area', 'Up to the edge of the crown', 'Close to the trunk'];
@@ -48,10 +50,7 @@ export const SECTIONS = [
         options: ['Forest', 'Hedgerow', 'Churchyard'] },
 
       { type: 'heading', label: 'Identification' },
-      { key: 'species', type: 'text', label: 'Species', required: true,
-        suggestions: ['Oak', 'Beech', 'Birch', 'Holly', 'Scots pine', 'Sweet chestnut',
-          'Hornbeam', 'Ash', 'Rowan', 'Hawthorn', 'Yew', 'Alder', 'Willow', 'Unknown'],
-        help: 'Start typing, or pick from the list.' },
+      { key: 'species', type: 'text', label: 'Species', required: true },
 
       { type: 'heading', label: 'About the tree' },
       { key: 'girth_m', type: 'number', label: 'Girth (at 1.3 m), in metres', unit: 'm', min: 0, max: 20, step: 0.01,
@@ -69,23 +68,23 @@ export const SECTIONS = [
     title: 'Tree-related microhabitats',
     help: 'For each one, tap Yes or No. If Yes, add notes: type, number, size and position.',
     fields: [
-      { key: 'tm_woodpecker', type: 'yesno', label: 'Woodpecker holes' },
-      { key: 'tm_rot_holes', type: 'yesno', label: 'Trunk rot-holes and hollowing',
+      { key: 'tm_woodpecker', type: 'yesno', label: 'Woodpecker holes', pictures: ['woodpecker-1.jpg'] },
+      { key: 'tm_rot_holes', type: 'yesno', label: 'Trunk rot-holes and hollowing', pictures: ['rot_holes-1.jpg'],
         help: 'Cavity contains decomposed organic material.' },
-      { key: 'tm_water_hollows', type: 'yesno', label: 'Water-filled hollows' },
-      { key: 'tm_buttress', type: 'yesno', label: 'Buttress root cavity' },
-      { key: 'tm_insect', type: 'yesno', label: 'Insect galleries / boreholes' },
-      { key: 'tm_bare_wood', type: 'yesno', label: 'Bare wood / fire scar' },
-      { key: 'tm_loose_bark', type: 'yesno', label: 'Loose bark' },
-      { key: 'tm_breaks', type: 'yesno', label: 'Breaks and cracks' },
-      { key: 'tm_crown_deadwood', type: 'yesno', label: 'Crown deadwood' },
-      { key: 'tm_microsoil', type: 'yesno', label: 'Microsoil', help: 'Within the bark itself, or in hollows.' },
-      { key: 'tm_growths', type: 'yesno', label: 'Growths',
+      { key: 'tm_water_hollows', type: 'yesno', label: 'Water-filled hollows', pictures: ['water_hollows-1.jpg', 'water_hollows-2.jpg'] },
+      { key: 'tm_buttress', type: 'yesno', label: 'Buttress root cavity', pictures: ['buttress-1.jpg'] },
+      { key: 'tm_insect', type: 'yesno', label: 'Insect galleries / boreholes', pictures: ['insect-1.jpg'] },
+      { key: 'tm_bare_wood', type: 'yesno', label: 'Bare wood / fire scar', pictures: ['bare_wood-1.jpg'] },
+      { key: 'tm_loose_bark', type: 'yesno', label: 'Loose bark', pictures: ['loose_bark-1.jpg'] },
+      { key: 'tm_breaks', type: 'yesno', label: 'Breaks and cracks', pictures: ['breaks-1.jpg', 'breaks-2.jpg'] },
+      { key: 'tm_crown_deadwood', type: 'yesno', label: 'Crown deadwood', pictures: ['crown_deadwood-1.jpg', 'crown_deadwood-2.jpg'] },
+      { key: 'tm_microsoil', type: 'yesno', label: 'Microsoil', pictures: ['microsoil-1.jpg'], help: 'Within the bark itself, or in hollows.' },
+      { key: 'tm_growths', type: 'yesno', label: 'Growths', pictures: ['growths-1.jpg', 'growths-2.jpg'],
         help: "Witches' broom, epicormic shoots, galls, burrs, canker." },
-      { key: 'tm_fungi', type: 'yesno', label: 'Fungi' },
-      { key: 'tm_epiphytes', type: 'yesno', label: 'Plants on the tree (epiphytes)' },
-      { key: 'tm_nests', type: 'yesno', label: 'Bird / rodent nests' },
-      { key: 'tm_sap_run', type: 'yesno', label: 'Sap run' },
+      { key: 'tm_fungi', type: 'yesno', label: 'Fungi', pictures: ['fungi-1.jpg', 'fungi-2.jpg'] },
+      { key: 'tm_epiphytes', type: 'yesno', label: 'Plants on the tree (epiphytes)', pictures: ['epiphytes-1.jpg'] },
+      { key: 'tm_nests', type: 'yesno', label: 'Bird / rodent nests', pictures: ['nests-1.jpg'] },
+      { key: 'tm_sap_run', type: 'yesno', label: 'Sap run', pictures: ['sap_run-1.jpg'] },
     ],
   },
 
@@ -227,12 +226,20 @@ function fieldHtml(f) {
           <div class="pills pills--yn" data-key="${f.key}" data-type="choice">
             <button type="button" class="pill" aria-pressed="false" data-val="Yes">Yes</button>
             <button type="button" class="pill" aria-pressed="false" data-val="No">No</button>
-          </div></div>${help}
+          </div></div>${help}${picturesHtml(f)}
         <textarea class="q-input" data-key="${f.key}_notes" rows="2" maxlength="300"
           placeholder="Notes: type, number, size, position" hidden></textarea></div>`;
     default:
       return '';
   }
+}
+
+function picturesHtml(f) {
+  if (!f.pictures || !f.pictures.length) return '';
+  const word = f.pictures.length > 1 ? 'pictures' : 'picture';
+  return `<button type="button" class="q-pic-btn" aria-expanded="false" data-show="Show ${word}" data-hide="Hide ${word}">Show ${word}</button>
+    <div class="q-pics" hidden>${f.pictures.map(n =>
+      `<img src="img/microhabitats/${esc(n)}" alt="Example: ${esc(f.label)}" loading="lazy">`).join('')}</div>`;
 }
 
 /** Build the questions inside `host`, and wire the buttons. */
@@ -245,6 +252,14 @@ export function render(host) {
     </section>`).join('');
 
   host.addEventListener('click', (e) => {
+    const pic = e.target.closest('.q-pic-btn');
+    if (pic) {
+      const open = pic.getAttribute('aria-expanded') !== 'true';
+      pic.setAttribute('aria-expanded', String(open));
+      pic.textContent = open ? pic.dataset.hide : pic.dataset.show;
+      pic.nextElementSibling.hidden = !open;
+      return;
+    }
     const btn = e.target.closest('.pill');
     if (!btn) return;
     const group = btn.parentElement;

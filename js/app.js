@@ -9,7 +9,6 @@ import { fmtBytes, fmtDistance } from './geo.js';
 import { INFO_HTML } from './info.js';
 import * as Chart from './chart.js';
 import * as Grid from './grid.js';
-import * as AR from './ar.js';
 import * as Review from './review.js';
 import * as Form from './form.js';
 
@@ -114,8 +113,6 @@ async function boot() {
     renderAuthLine();
   }
 
-  // AR quadrat is a bonus: the button exists only on phones that can do it.
-  AR.detect().then((m) => { if (m) $('#ar-field').hidden = false; }).catch(() => {});
 }
 
 // ══════════════════════════════════════════════════════════ tabs
@@ -540,21 +537,9 @@ function wireForm() {
   $('#form-save').addEventListener('click', savePoint);
   $('#btn-pick-on-map').addEventListener('click', () => { dlg.close(); beginManualPlacement(); });
 
-  $('#btn-ar').addEventListener('click', async () => {
-    const m = await AR.detect();
-    try {
-      if (m === 'quicklook') { AR.quickLookOpen(); return; }
-      if (m === 'webxr') {
-        $('#point-dialog').close();                 // the camera needs the screen
-        await AR.webxrStart(() => $('#point-dialog').showModal());
-      }
-    } catch {
-      toast('Could not start the camera view on this phone.', 4000);
-    }
-  });
 
 
-  // Each selection APPENDS - one photo is required, more are welcome.
+  // Each selection APPENDS. Photos are optional; add as many as you like.
   $('#photo-input').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';                    // so the same camera shot twice still fires change

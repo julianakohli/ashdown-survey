@@ -2,12 +2,14 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<!-- Ask search engines not to list this app. Anyone with the link can still open it. -->
+<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <title>Ashdown Survey</title>
 <meta name="description" content="Citizen science survey app. Works offline.">
 <meta name="theme-color" content="#2C221A">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-64.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,7 +21,7 @@
 <body>
 
 <header class="topbar">
-  <img src="icons/logo.svg" alt="" class="topbar__logo" width="32" height="32">
+  <img src="icons/logo-wide.png" alt="Ashdown Forest" class="topbar__logo" width="62" height="36">
   <h1 class="topbar__title">Ashdown Survey</h1>
   <div class="topbar__status">
     <span id="net-pill" class="pill" data-state="online">online</span>
@@ -127,9 +129,6 @@
         <div class="muted small" id="loc-grid"></div>
         <div class="row" style="margin:10px 0 0">
           <button type="button" id="btn-pick-on-map" class="btn btn--sm">Place manually on map</button>
-          <span id="ar-field" hidden>
-            <button type="button" id="btn-ar" class="btn btn--sm">📐 1 m quadrat (AR)</button>
-          </span>
         </div>
       </div>
 

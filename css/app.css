@@ -18,7 +18,7 @@ body{
 /* top bar */
 .topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;
   background:var(--peat-800);color:#F6F1E8;padding-top:calc(10px + env(safe-area-inset-top,0px));flex:none}
-.topbar__logo{border-radius:50%;flex:none}
+.topbar__logo{flex:none;height:36px;width:auto}
 .topbar__title{font-size:18px;font-weight:700;margin:0;letter-spacing:.2px;flex:1}
 .topbar__status{display:flex;gap:6px;align-items:center}
 .pill{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;
@@ -163,16 +163,6 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--ember);outline-o
 .tab[hidden]{display:none}
 
 /* AR overlay (Android WebXR): hint + exit over the camera view */
-.ar-overlay{position:fixed;inset:0;z-index:20000;pointer-events:none;
-  display:flex;flex-direction:column;justify-content:space-between;align-items:center;
-  padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(26px + var(--safe-b))}
-.ar-overlay__hint{pointer-events:none;background:rgba(31,23,18,.82);color:#F6F1E8;
-  border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;max-width:340px;
-  text-align:center;margin:0}
-.ar-overlay__close{pointer-events:auto;border:0;border-radius:999px;background:var(--ember);
-  color:#fff;font:700 16px/1 inherit;padding:14px 34px;min-height:var(--tap);cursor:pointer;
-  box-shadow:0 3px 14px rgba(0,0,0,.4)}
-
 /* toast */
 .toast{position:fixed;left:50%;bottom:calc(76px + var(--safe-b));transform:translateX(-50%);z-index:9999;
   background:var(--peat-900);color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;font-weight:600;
@@ -334,3 +324,9 @@ textarea.q-input{resize:vertical}
 .pills--yn .pill[data-val="Yes"][aria-pressed="true"]{background:var(--ok);border-color:var(--ok)}
 .q--yn textarea{margin-top:8px}
 .q--flag{box-shadow:0 0 0 4px var(--ember-lt),0 0 0 6px var(--ember)}
+.q-pic-btn{font:inherit;font-size:15px;font-weight:600;color:var(--peat-600);background:none;border:0;
+  padding:8px 0;min-height:40px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.q-pic-btn::before{content:"🖼 ";text-decoration:none}
+.q-pics{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 6px}
+.q-pics img{max-height:220px;max-width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
+.q-pics[hidden]{display:none}

@@ -2,7 +2,8 @@
 
 You can change any of these yourself on the GitHub website: open the file,
 click the **pencil icon** (Edit), make your change, then click
-**Commit changes**. The live app updates a few minutes later.
+**Commit changes**. The live app updates a couple of minutes later. Phones pick
+up the change the next time the app is opened with signal.
 Or just ask Claude to do it for you.
 
 Search tip: inside most files, look for the words **EDIT ME**.
@@ -15,17 +16,54 @@ Search tip: inside most files, look for the words **EDIT ME**.
 | What shows on each tree's card and map pop-up | `js/form.js` | `function summary` |
 | The help page volunteers read (Info tab) | `js/info.js` | anything in `[[ double brackets ]]` |
 | Colours | `css/app.css` | the list of colours at the very top |
-| The logo | `icons/logo.svg` | replace with your own square image |
+| The logo | `icons/` folder | `logo-wide.png` is the top bar; `icon-180/192/512.png` are the home-screen icon. Ask Claude to remake them from a new image. |
 | Your survey site outline (for offline maps) | `data/fires-index.geojson` | ask Claude to make this from a map or a place name |
 | Map key and shared database settings | `js/config.js` | `YOUR_MAPTILER_KEY` and `FIREBASE` |
 
-## Two things to remember
+## Changing the tree form yourself (step by step)
 
-1. **After changing anything in a `.js` file**, open `sw.js` and add 1 to the
-   number in `VERSION` (for example `v30` → `v31`). Otherwise phones keep the old
-   version. Phones pick up the new version the second time the app is opened.
-2. **`firestore.rules` only takes effect when you paste it into the Firebase
-   website** (Firestore → Rules → Publish). Changing it on GitHub alone does nothing.
+1. Go to your project on GitHub and open the **js** folder, then **form.js**.
+2. Click the **pencil icon** (top right of the file) to edit.
+3. Make your change (see the examples below).
+4. Click the green **Commit changes…** button, then **Commit changes** again.
+5. Wait about 2 minutes, then open the app. Your change is there.
+
+### Examples
+
+Add an answer to a list. Put it in quotes, with a comma between answers:
+
+    options: ['Forest', 'Hedgerow', 'Churchyard', 'Wood pasture'] },
+
+Make a question compulsory. Add `required: true,` after the label:
+
+    { key: 'girth_m', type: 'number', label: 'Girth (at 1.3 m), in metres', required: true, ...
+
+Turn Species into tap-buttons instead of a typing box. Change `text` to
+`choice`, and add a list of answers (`other: true` adds an "Other" box):
+
+    { key: 'species', type: 'choice', label: 'Species', required: true, other: true,
+      options: ['Oak', 'Beech', 'Birch', 'Holly', 'Scots pine'] },
+
+### The rules that keep it working
+
+- Every piece of wording goes **inside quote marks**: `'Like this'`.
+- If the wording itself contains an apostrophe, use double quotes around it:
+  `"Witches' broom"`.
+- Items in a list are separated by **commas**. Every question ends with `},`.
+- Don't change a question's `key` once people have started recording. It is
+  the spreadsheet column name.
+
+### If the app goes blank after an edit
+
+It is almost always a missing comma or quote mark. To undo, open **form.js**
+on GitHub, click **History**, open the change from just before yours, then
+**⋯ → View file** and copy it back in. Or ask Claude: "my last edit broke the
+app, please fix it".
+
+## One thing to remember
+
+**`firestore.rules` only takes effect when you paste it into the Firebase
+website** (Firestore → Rules → Publish). Changing it on GitHub alone does nothing.
 
 ## Words you will see in the code
 
