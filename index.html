@@ -33,7 +33,7 @@
     <div id="map"></div>
     <div class="map-overlay">
       <button id="btn-locate" class="fab fab--ghost" title="Centre on my location" aria-label="Centre on my location">◎</button>
-      <button id="btn-add" class="fab fab--primary" title="Make a new record">+ Record</button>
+      <button id="btn-add" class="fab fab--primary" title="Record a tree">+ Record</button>
     </div>
     <div id="map-hint" class="map-hint" hidden></div>
     <div id="dl-pill" class="dl-pill" hidden>
@@ -115,7 +115,7 @@
 <dialog id="point-dialog" class="sheet">
   <form id="point-form" method="dialog">
     <header class="sheet__head">
-      <h2>New record</h2>
+      <h2>New tree</h2>
       <button type="button" id="form-close" class="icon-btn" aria-label="Close">✕</button>
     </header>
 
@@ -133,50 +133,24 @@
         </div>
       </div>
 
-      <fieldset class="depths">
-        <!-- EDIT ME: Example question 1 (numbers). Change the wording below. -->
-        <legend>Example question 1 (numbers) <span class="req">required</span></legend>
-        <p class="muted small">Enter up to five numbers. At least one is required. The app works out the average.</p>
-        <div class="depth-grid">
-          <label>1<input type="number" step="0.5" min="0" max="500" inputmode="decimal" data-depth></label>
-          <label>2<input type="number" step="0.5" min="0" max="500" inputmode="decimal" data-depth></label>
-          <label>3<input type="number" step="0.5" min="0" max="500" inputmode="decimal" data-depth></label>
-          <label>4<input type="number" step="0.5" min="0" max="500" inputmode="decimal" data-depth></label>
-          <label>5<input type="number" step="0.5" min="0" max="500" inputmode="decimal" data-depth></label>
-        </div>
-        <div class="mean-box">Average: <strong id="depth-mean">—</strong> <span id="depth-spread" class="muted small"></span></div>
-      </fieldset>
+      <!-- The tree survey questions are built from js/form.js (EDIT ME there). -->
+      <div id="survey-fields"></div>
 
-      <label class="field">
-        <!-- EDIT ME: Example question 2 (pick from a list). Change the wording and the answers below. -->
-        <span>Example question 2 (pick one) <span class="req">required</span></span>
-        <select id="combustion-input">
-          <option value="">Choose one…</option>
-          <option value="option_a">Answer A</option>
-          <option value="option_b">Answer B</option>
-          <option value="option_c">Answer C</option>
-          <option value="option_d">Answer D</option>
-        </select>
-        <span class="muted small">Help text for example question 2.</span>
-      </label>
+      <section class="q-section">
+        <h3 class="q-section__title">Photos and notes</h3>
+        <label class="field">
+          <span>Photos</span>
+          <input type="file" id="photo-input" accept="image/*" capture="environment">
+          <span class="muted small" id="photo-hint">Take a photo of the whole tree, and of anything interesting.
+          You can add several — tap again after the first.</span>
+        </label>
+        <div id="photo-previews" class="photo-previews"></div>
 
-      <label class="field">
-        <span>Photos <span class="req">at least one</span></span>
-        <input type="file" id="photo-input" accept="image/*" capture="environment">
-        <span class="muted small" id="photo-hint">Take a clear photo of what you are recording.
-        You can add several — tap again after the first.</span>
-      </label>
-      <div id="photo-previews" class="photo-previews"></div>
-
-      <label class="field">
-        <span>Notes</span>
-        <textarea id="comment-input" rows="3" maxlength="500" placeholder="Anything else you noticed…"></textarea>
-      </label>
-
-      <label class="field">
-        <span>Your name or initials</span>
-        <input type="text" id="surveyor-input" maxlength="60" placeholder="Saved for next time">
-      </label>
+        <label class="field">
+          <span>Notes</span>
+          <textarea id="comment-input" rows="3" maxlength="500" placeholder="Anything else about this tree…"></textarea>
+        </label>
+      </section>
 
       <p id="form-error" class="form-error" hidden></p>
     </div>

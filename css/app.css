@@ -300,3 +300,37 @@ body.nav-open{overflow:hidden}
   padding:6px 10px;margin:8px 0 0;border-radius:0 6px 6px 0}
 .review-card__fixloc{margin-top:8px}
 .review-card__fixloc .btn{white-space:normal;text-align:left;line-height:1.35}
+
+/* ── tree survey form (questions built by js/form.js) ── */
+.q-section{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:6px 14px 12px;margin:14px 0}
+.q-section__title{font-size:18px;margin:10px 0 4px;color:var(--peat-700)}
+.q-section>p.muted{margin:0 0 6px}
+.q-subhead{font-size:15px;margin:18px 0 0;padding-top:10px;border-top:1px solid var(--line);
+  color:var(--peat-600);text-transform:uppercase;letter-spacing:.5px}
+.q{display:block;margin:14px 0;border-radius:10px;transition:box-shadow .3s}
+.q-label{display:block;font-weight:700;font-size:16px;margin-bottom:4px}
+.q-help{display:block;margin:-2px 0 6px}
+.q-input{display:block;width:100%;font:inherit;font-size:17px;padding:11px 12px;min-height:var(--tap);
+  border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.q-input:focus{outline:3px solid var(--ember-lt);border-color:var(--ember)}
+.q-input--num{max-width:220px}
+textarea.q-input{resize:vertical}
+.q-input[hidden]{display:none}
+.q-other{margin-top:8px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{font:inherit;font-size:16px;font-weight:600;min-height:var(--tap);padding:9px 14px;
+  border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);cursor:pointer;
+  display:inline-flex;align-items:center;gap:8px;text-align:left;-webkit-tap-highlight-color:transparent}
+.pill[aria-pressed="true"]{background:var(--peat-700);border-color:var(--peat-700);color:#fff}
+.pill__tick{width:20px;height:20px;border:2px solid currentColor;border-radius:5px;flex:none;position:relative}
+.pill[aria-pressed="true"] .pill__tick::after{content:"";position:absolute;left:5px;top:1px;width:6px;height:11px;
+  border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.q--yn{padding:8px 0;margin:0;border-bottom:1px solid var(--line);border-radius:0}
+.q--yn:last-child{border-bottom:0}
+.yn-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.yn-row .q-label{margin:0;flex:1}
+.pills--yn{flex-wrap:nowrap}
+.pills--yn .pill{min-width:64px;justify-content:center}
+.pills--yn .pill[data-val="Yes"][aria-pressed="true"]{background:var(--ok);border-color:var(--ok)}
+.q--yn textarea{margin-top:8px}
+.q--flag{box-shadow:0 0 0 4px var(--ember-lt),0 0 0 6px var(--ember)}

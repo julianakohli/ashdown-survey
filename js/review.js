@@ -6,11 +6,7 @@
 // rules, not by this UI.
 
 import * as Sync from './sync.js';
-
-const COMBUSTION = {
-  unburned: 'Unburned', light: 'Lightly burned',
-  moderate: 'Moderately burned', near_complete: '(Near) complete',
-};
+import { summary } from './form.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,13 +53,13 @@ export function renderQueue(host, records, { onDecide, onShowOnMap, onRelocate }
     host.innerHTML = '<p class="muted">Nothing waiting for review. ✓</p>';
     return;
   }
-  host.innerHTML = `<p class="muted small">${records.length} measurement(s) waiting.
-    Check the photo against the readings, then decide.</p>`;
+  host.innerHTML = `<p class="muted small">${records.length} record(s) waiting.
+    Check the photo against the answers, then decide.</p>`;
 
   for (const r of records) {
     const card = document.createElement('div');
     card.className = 'review-card';
-    const depths = (r.depths || []).filter(d => d != null);
+    const sum = summary(r.answers);
     card.innerHTML = `
       <div class="review-card__photo">
         ${r.photoUrl
@@ -76,9 +72,9 @@ export function renderQueue(host, records, { onDecide, onShowOnMap, onRelocate }
             ).join('')}</div>` : ''}
       </div>
       <div class="review-card__body">
-        <div class="point-card__depth">${r.depthMean != null ? r.depthMean.toFixed(1) : '?'} cm</div>
-        <div class="muted small">${depths.join(', ')} cm · ${esc(COMBUSTION[r.combustion] || r.combustion || 'combustion not given')}</div>
-        <div class="muted small">${esc(r.fireName || 'Unassigned fire')}</div>
+        <div class="point-card__depth">${esc(sum.title)}</div>
+        <div class="muted small">${esc(sum.line)}</div>
+        ${r.answers && r.answers.gridref ? `<div class="muted small">${esc(r.answers.gridref)}</div>` : ''}
         <div class="muted small">${esc(r.surveyor || r.userEmail || 'anonymous')} · ${fmtDate(r.createdAt)}
           ${r.accuracyM != null ? ` · ±${Math.round(r.accuracyM)} m` : ''}</div>
         ${r.gridId ? `<div class="muted small">Grid ${esc(r.gridId)} (${r.gridDistM ?? '?'} m)</div>`

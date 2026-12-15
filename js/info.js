@@ -28,14 +28,24 @@ and why it matters. ]]</p>
   <li>Charge your phone before you set off.</li>
 </ol>
 
-<h3>Making a record</h3>
+<h3>Recording a tree</h3>
 <ol>
-  <li>Tap the orange <strong>+ Record</strong> button on the map.</li>
-  <li>Wait a moment while the phone finds where you are.</li>
-  <li>Answer the questions. Anything marked <em>required</em> must be filled in.</li>
-  <li>Take a photo.</li>
-  <li>Tap <strong>Save record</strong>.</li>
+  <li>Stand by the tree and tap the orange <strong>+ Record</strong> button on the map.</li>
+  <li>Wait a moment while the phone finds where you are. The grid reference fills
+  in by itself.</li>
+  <li>Work down the form. Only the questions marked <em>required</em> must be
+  answered: recorder, date, species and living status. Fill in as much of the rest
+  as you can.</li>
+  <li>Tap an answer to choose it. Tap it again to un-choose it.</li>
+  <li>For each microhabitat, tap <strong>Yes</strong> or <strong>No</strong>. A notes
+  box opens when you tap Yes.</li>
+  <li>Take a photo of the tree if you can.</li>
+  <li>Tap <strong>Save record</strong> at the bottom.</li>
 </ol>
+<div class="callout">
+  <p><strong>Closed the form by mistake?</strong> Your answers are kept. Tap
+  <strong>+ Record</strong> again to carry on. Only <em>Cancel</em> clears the form.</p>
+</div>
 <div class="callout">
   <p><strong>[[ Add your own instructions here: what to look for, how to answer each
   question, anything volunteers often get wrong. ]]</strong></p>

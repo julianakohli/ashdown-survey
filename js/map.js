@@ -7,6 +7,7 @@ import { tileKey, pointInGeometry, haversine } from './geo.js';
 import { fireName, fireSubtitle, dnbrIndex, dnbrKey } from './packs.js';
 import * as Grid from './grid.js';
 import * as Nav from './nav.js';
+import { summary } from './form.js';
 
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 const UK_CENTRE = [54.6, -3.4];
@@ -702,8 +703,8 @@ export function renderPoints(points, photoUrls) {
     const img = photoUrls && photoUrls.get(p.uuid);
     m.bindPopup(`
       <div class="fire-popup">
-        <h3>${p.depthMean != null ? p.depthMean.toFixed(1) : '?'} cm</h3>
-        <div class="muted small">${p.depths.filter(d => d != null).join(', ')} cm</div>
+        <h3>${escapeHtml(summary(p.answers).title)}</h3>
+        <div class="muted small">${escapeHtml(summary(p.answers).line)}</div>
         <div class="muted small">${new Date(p.createdAt).toLocaleString('en-GB')}</div>
         ${p.comment ? `<p>${escapeHtml(p.comment)}</p>` : ''}
         ${img ? `<img src="${img}" style="width:100%;border-radius:8px;margin-top:6px" alt="">` : ''}

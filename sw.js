@@ -4,7 +4,7 @@
 // they live in IndexedDB via the field-pack system, which gives us per-fire
 // download, progress, and deletion that a cache-everything worker cannot.
 
-const VERSION = 'peatprobe-v33';
+const VERSION = 'peatprobe-v34';
 
 const SHELL = [
   './',
@@ -15,6 +15,7 @@ const SHELL = [
   'js/db.js',
   'js/geo.js',
   'js/info.js',
+  'js/form.js',
   'js/map.js',
   'js/packs.js',
   'js/sync.js',

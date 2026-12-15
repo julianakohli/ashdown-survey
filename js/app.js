@@ -11,6 +11,7 @@ import * as Chart from './chart.js';
 import * as Grid from './grid.js';
 import * as AR from './ar.js';
 import * as Review from './review.js';
+import * as Form from './form.js';
 
 // Ordered from least to most consumed; the value is what gets stored, the
 // label is what the surveyor sees and what lands in the CSV.
@@ -18,14 +19,6 @@ import * as Review from './review.js';
 // this distance of it (half the 100 m spacing, with a little GPS slack).
 const GRID_ATTACH_M = 60;
 
-// EDIT ME: answers for Example question 2. Must match the <option>s in
-// index.html AND the list in firestore.rules.
-const COMBUSTION = {
-  option_a: 'Answer A',
-  option_b: 'Answer B',
-  option_c: 'Answer C',
-  option_d: 'Answer D',
-};
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -99,8 +92,7 @@ async function boot() {
     if (!ok) toast('Tip: add this app to your home screen so your data is not cleared.', 6000);
   }
 
-  const surveyor = await DB.getMeta('surveyor');
-  if (surveyor) $('#surveyor-input').value = surveyor;
+  Form.render($('#survey-fields'));
 
   // Landing back from a redirect sign-in: finish it, then sync whatever was
   // stuck waiting for exactly this.
@@ -386,12 +378,12 @@ async function downloadBackup() {
     if (!rows.length) { st.textContent = 'Database is empty.'; return; }
     const day = new Date().toISOString().slice(0, 10);
     saveBlob(new Blob([JSON.stringify(rows, null, 1)], { type: 'application/json' }),
-             `peatprobe-backup-${day}.json`);
-    const cols = ['uuid', 'status', 'lat', 'lon', 'accuracyM', 'depthMean', 'depths',
-      'combustion', 'gridId', 'gridDistM', 'fireId', 'fireName', 'comment', 'surveyor',
+             `ashdown-backup-${day}.json`);
+    const qcols = Form.csvColumns();
+    const cols = ['uuid', 'status', 'lat', 'lon', 'accuracyM', ...qcols, 'comment',
       'userEmail', 'createdAt', 'syncedAt', 'locationSource', 'photoUrls'];
     const cell = (r, c) => {
-      let v = r[c];
+      let v = qcols.includes(c) ? (r.answers || {})[c] : r[c];
       if (Array.isArray(v)) v = v.join('; ');
       if ((c === 'createdAt' || c === 'syncedAt') && v) v = new Date(v).toISOString();
       return `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -400,7 +392,7 @@ async function downloadBackup() {
       .concat(rows.map(r => cols.map(c => cell(r, c)).join(',')))
       .join('\r\n');
     saveBlob(new Blob(['﻿' + csv], { type: 'text/csv' }),
-             `peatprobe-backup-${day}.csv`);
+             `ashdown-backup-${day}.csv`);
     st.textContent = `Saved ${rows.length} record(s) as JSON + CSV.`;
   } catch (e) {
     st.textContent = `Backup failed: ${e.message || e}`;
@@ -453,14 +445,14 @@ function wireFireDetail() {
   });
 }
 
-function openForm() {
+async function openForm() {
   if (!state.gps) {
     toast('No GPS fix yet — tap the map to place the point manually.', 5000);
     beginManualPlacement();
     return;
   }
   state.draft = { ...state.gps, manual: false };
-  resetForm();
+  await startOrResumeForm();
   renderDraftLocation();
   $('#point-dialog').showModal();
 }
@@ -473,18 +465,27 @@ function beginManualPlacement() {
   hint.hidden = false;
 }
 
-function handleManualPlace(latlng) {
+async function handleManualPlace(latlng) {
   MapView.setPlacingMode(false);
   $('#map-hint').hidden = true;
   state.draft = { lat: latlng.lat, lon: latlng.lng, accuracy: null, manual: true };
-  resetForm();
+  await startOrResumeForm();
   renderDraftLocation();
   $('#point-dialog').showModal();
+}
+
+// A tree form is long: closing it by accident (back swipe, the ✕) keeps the
+// answers, and the next + Record carries on. Only Cancel or Save clears it.
+async function startOrResumeForm() {
+  if (state.formInProgress) return;
+  await resetForm();
+  state.formInProgress = true;
 }
 
 function renderDraftLocation() {
   const d = state.draft;
   if (!d) return;
+  Form.setLocation($('#survey-fields'), d.lat, d.lon);
   $('#loc-coords').textContent = `${d.lat.toFixed(5)}, ${d.lon.toFixed(5)}`;
 
   const acc = $('#loc-acc');
@@ -526,8 +527,16 @@ function renderDraftLocation() {
 
 function wireForm() {
   const dlg = $('#point-dialog');
-  $('#form-close').addEventListener('click', () => dlg.close());
-  $('#form-cancel').addEventListener('click', () => dlg.close());
+  $('#form-close').addEventListener('click', () => {
+    dlg.close();
+    toast('Your answers are kept. Tap + Record to carry on.', 4000);
+  });
+  $('#form-cancel').addEventListener('click', async () => {
+    if (!confirm('Discard this tree? All the answers on this form will be cleared.')) return;
+    await resetForm();
+    state.formInProgress = false;
+    dlg.close();
+  });
   $('#form-save').addEventListener('click', savePoint);
   $('#btn-pick-on-map').addEventListener('click', () => { dlg.close(); beginManualPlacement(); });
 
@@ -544,7 +553,6 @@ function wireForm() {
     }
   });
 
-  $$('[data-depth]').forEach(i => i.addEventListener('input', updateMean));
 
   // Each selection APPENDS - one photo is required, more are welcome.
   $('#photo-input').addEventListener('change', async (e) => {
@@ -561,33 +569,20 @@ function wireForm() {
   });
 }
 
-function readDepths() {
-  return $$('[data-depth]').map((i) => {
-    const v = parseFloat(i.value);
-    return Number.isFinite(v) ? v : null;
-  });
-}
-
-function updateMean() {
-  const vals = readDepths().filter(v => v != null);
-  if (!vals.length) { $('#depth-mean').textContent = '—'; $('#depth-spread').textContent = ''; return; }
-  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
-  $('#depth-mean').textContent = `${mean.toFixed(1)}`;
-  $('#depth-spread').textContent = vals.length > 1
-    ? `(${vals.length} readings, range ${Math.min(...vals)}–${Math.max(...vals)})`
-    : '(1 reading)';
-}
-
-function resetForm() {
-  $$('[data-depth]').forEach(i => { i.value = ''; });
-  $('#combustion-input').value = '';
+async function resetForm() {
+  const remembered = (await DB.getMeta('remembered')) || {};
+  // Older versions remembered only the surveyor's name.
+  if (!remembered.recorders) {
+    const legacy = await DB.getMeta('surveyor');
+    if (legacy) remembered.recorders = legacy;
+  }
+  Form.reset($('#survey-fields'), remembered);
   $('#comment-input').value = '';
   $('#form-error').hidden = true;
   for (const p of state.photos) URL.revokeObjectURL(p.url);
   state.photos = [];
   $('#photo-input').value = '';
   renderPhotoPreviews();
-  updateMean();
 }
 
 function renderPhotoPreviews() {
@@ -606,7 +601,7 @@ function renderPhotoPreviews() {
   });
   $('#photo-hint').textContent = state.photos.length
     ? `${state.photos.length} photo(s) added — tap above to add another.`
-    : 'Take a clear photo of what you are recording. You can add several — tap again after the first.';
+    : 'Take a photo of the whole tree, and of anything interesting. You can add several — tap again after the first.';
 }
 
 async function resizePhoto(file) {
@@ -625,19 +620,15 @@ async function resizePhoto(file) {
 async function savePoint() {
   const err = $('#form-error');
   err.hidden = true; // never leave a stale message from a previous attempt
-  const depths = readDepths();
-  const vals = depths.filter(v => v != null);
-
-  if (!vals.length) return showErr(err, 'Please answer example question 1 (enter at least one number).');
-  if (vals.some(v => v < 0 || v > QUALITY.maxDepthCm)) {
-    return showErr(err, `Numbers for example question 1 must be between 0 and ${QUALITY.maxDepthCm}.`);
+  const host = $('#survey-fields');
+  const answers = Form.read(host);
+  const problem = Form.validate(answers);
+  if (problem) {
+    // Jump to the question itself; the message pops up where it can be seen.
+    Form.highlight(host, problem.key);
+    toast(problem.message, 4000);
+    return;
   }
-  const combustion = $('#combustion-input').value;
-  // Required like the photo: it is one tap, and without it a depth reading
-  // cannot be interpreted against how much fuel actually burned. Delete these
-  // two lines to make it optional.
-  if (!combustion) return showErr(err, 'Please choose an answer for example question 2.');
-  if (!state.photos.length) return showErr(err, 'Please add at least one photo.');
   if (!state.draft) return showErr(err, 'No location set.');
   // Mirror the server rules' UK bounding box here, so a mis-tapped test point
   // fails NOW with a real explanation instead of a cryptic permission error
@@ -648,7 +639,7 @@ async function savePoint() {
   }
 
   const uuid = crypto.randomUUID();
-  const surveyor = $('#surveyor-input').value.trim();
+  const surveyor = answers.recorders || '';
   const fire = state.draft.fire;
 
   const point = {
@@ -659,15 +650,13 @@ async function savePoint() {
     lon: state.draft.lon,
     accuracyM: state.draft.accuracy,
     manualPlacement: !!state.draft.manual,
-    depths,
-    depthMean: vals.reduce((a, b) => a + b, 0) / vals.length,
-    combustion,
+    answers,
     gridId: (state.draft.grid && state.draft.grid.distM <= GRID_ATTACH_M) ? state.draft.grid.id : null,
     gridDistM: (state.draft.grid && state.draft.grid.distM <= GRID_ATTACH_M)
       ? Math.round(state.draft.grid.distM) : null,
     comment: $('#comment-input').value.trim(),
     surveyor,
-    hasPhoto: true,
+    hasPhoto: state.photos.length > 0,
     photoCount: state.photos.length,
     photoUrl: null,
     status: 'pending',
@@ -678,12 +667,13 @@ async function savePoint() {
     await DB.putPhoto(`${uuid}:${i}`, state.photos[i].blob);
   }
   await DB.putPoint(point);
-  if (surveyor) await DB.setMeta('surveyor', surveyor);
+  await DB.setMeta('remembered', Form.rememberable(answers));
+  state.formInProgress = false;
 
   $('#point-dialog').close();
   await refreshPoints();
   updateSyncPill();
-  toast('Measurement saved to this device.');
+  toast('Tree saved on this phone.');
 
   if (Sync.isEnabled() && navigator.onLine) doSync({ quiet: true });
 }
@@ -765,10 +755,9 @@ function renderPointList() {
     li.innerHTML = `
       ${img ? `<img src="${img}" alt="">` : '<div style="width:56px;height:56px;border-radius:8px;background:var(--line)"></div>'}
       <div class="point-card__main">
-        <div class="point-card__depth">${p.depthMean != null ? p.depthMean.toFixed(1) : '?'}</div>
-        <div class="muted small">${esc(p.fireName || 'Unassigned')} · ${new Date(p.createdAt).toLocaleDateString('en-GB')}</div>
-        <div class="muted small">${p.depths.filter(d => d != null).length} reading(s)${p.accuracyM != null ? ` · ±${Math.round(p.accuracyM)} m` : ''}</div>
-        ${p.combustion ? `<div class="muted small">${esc(COMBUSTION[p.combustion] || p.combustion)}</div>` : ''}
+        <div class="point-card__depth">${esc(Form.summary(p.answers).title)}</div>
+        <div class="muted small">${esc(Form.summary(p.answers).line)}</div>
+        <div class="muted small">${new Date(p.createdAt).toLocaleDateString('en-GB')}${p.accuracyM != null ? ` · ±${Math.round(p.accuracyM)} m` : ''}</div>
         ${p.gridId ? `<div class="muted small">Grid ${esc(p.gridId)}</div>` : ''}
         ${(p.photoCount || 0) > 1 ? `<div class="muted small">${p.photoCount} photos</div>` : ''}
       </div>
@@ -929,31 +918,27 @@ async function doSync(opts = {}) {
 
 function exportCsv() {
   if (!state.points.length) { toast('Nothing to export yet.'); return; }
-  const cols = ['uuid', 'created_iso', 'surveyor', 'fire_id', 'fire_name', 'lat', 'lon',
-    'gps_accuracy_m', 'manual_placement', 'q1_number_1', 'q1_number_2', 'q1_number_3', 'q1_number_4', 'q1_number_5',
-    'q1_average', 'q1_count', 'q2_answer', 'grid_id', 'grid_dist_m', 'comment', 'photo_url', 'photo_count', 'status'];
+  // Fixed columns first, then one column per question in js/form.js.
+  const cols = ['uuid', 'created_iso', 'lat', 'lon', 'gps_accuracy_m', 'manual_placement',
+    ...Form.csvColumns(), 'comment', 'photo_count', 'photo_urls', 'status'];
   const q = (v) => {
     if (v == null) return '';
     const s = String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const rows = state.points.map(p => [
-    p.uuid, new Date(p.createdAt).toISOString(), p.surveyor, p.fireId, p.fireName,
+    p.uuid, new Date(p.createdAt).toISOString(),
     p.lat.toFixed(6), p.lon.toFixed(6), p.accuracyM != null ? Math.round(p.accuracyM) : '',
     p.manualPlacement ? 'yes' : 'no',
-    ...[0, 1, 2, 3, 4].map(i => p.depths[i] ?? ''),
-    p.depthMean != null ? p.depthMean.toFixed(2) : '',
-    p.depths.filter(d => d != null).length,
-    p.combustion || '',
-    p.gridId || '', p.gridDistM != null ? p.gridDistM : '',
-    p.comment, p.photoUrl, p.photoCount ?? (p.hasPhoto ? 1 : 0), p.status,
+    ...Form.csvValues(p.answers),
+    p.comment, p.photoCount ?? (p.hasPhoto ? 1 : 0), (p.photoUrls || []).join('; '), p.status,
   ].map(q).join(','));
 
   const blob = new Blob(['\uFEFF' + cols.join(',') + '\n' + rows.join('\n')],
     { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `peatprobe-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `ashdown-trees-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   toast('CSV exported. Photos are not included — sync for those.', 5000);

@@ -11,9 +11,8 @@ Search tip: inside most files, look for the words **EDIT ME**.
 |---|---|---|
 | The app's name (top of the screen) | `index.html` | `Ashdown Survey` (appears twice) |
 | The name under the home-screen icon | `manifest.webmanifest` | `"name"` and `"short_name"` |
-| The questions on the record form | `index.html` | `EDIT ME: Example question 1` and `EDIT ME: Example question 2` |
-| The answers in the pick-one list | `index.html` **and** `js/app.js` **and** `firestore.rules` | `Answer A`… / `option_a`… (all three must match) |
-| The error messages if something is missing | `js/app.js` | `Please answer example question` |
+| **The tree survey questions and answers** | `js/form.js` | the `SECTIONS` list at the top. The notes there explain each setting. This one file controls the form, the spreadsheet columns and the checks. |
+| What shows on each tree's card and map pop-up | `js/form.js` | `function summary` |
 | The help page volunteers read (Info tab) | `js/info.js` | anything in `[[ double brackets ]]` |
 | Colours | `css/app.css` | the list of colours at the very top |
 | The logo | `icons/logo.svg` | replace with your own square image |
@@ -34,6 +33,5 @@ The original app recorded wildfire damage, so the code still uses some fire
 words behind the scenes. You can ignore them. Volunteers never see them.
 
 - "fire" = your survey site
-- "depth" / "depths" = example question 1 (the numbers)
-- "combustion" = example question 2 (the pick-one list)
-- "measurement" / "point" = one record
+- "measurement" / "point" = one record (one tree)
+- "answers" = everything filled in on the tree form

@@ -21,18 +21,17 @@ service cloud.firestore {
     }
 
     function validMeasurement(d) {
-      return d.keys().hasAll(['uuid','lat','lon','depths','depthMean','userId','createdAt'])
+      return d.keys().hasAll(['uuid','lat','lon','answers','userId','createdAt'])
         && d.uuid is string && d.uuid.size() > 10 && d.uuid.size() < 64
         && d.lat is number && d.lat > 49.0 && d.lat < 61.0        // UK bounding box
         && d.lon is number && d.lon > -9.0  && d.lon < 2.5
-        && d.depths is list && d.depths.size() <= 5
-        && d.depthMean is number && d.depthMean >= 0 && d.depthMean <= 500
+        // The tree survey answers (questions live in js/form.js). Capped in
+        // count; Firestore caps the whole record at 1 MB anyway.
+        && d.answers is map && d.answers.size() <= 200
         && d.userId == request.auth.uid                            // no writing as someone else
         && d.comment.size() <= 500
         // Free text is capped; the controlled vocabulary is enforced.
         && (d.gridId == null || (d.gridId is string && d.gridId.size() < 40))
-        && (d.combustion == null ||
-            d.combustion in ['option_a','option_b','option_c','option_d']   // EDIT ME: keep in sync with js/app.js)
         && d.status == 'pending_review';                           // only an admin may verify
     }
 
